@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useReaderStore } from '../stores/reader'
 import { useLibraryStore } from '../stores/library'
 import { usePdfSessionStore } from '../stores/pdf-session'
@@ -9,10 +9,13 @@ import { dismissReaderPanel, trapReaderPanelFocus } from '../panel-focus'
 const reader = useReaderStore()
 const library = useLibraryStore()
 const pdf = usePdfSessionStore()
-const { activePanel } = storeToRefs(reader)
+const { activePanel, filePickerRequest } = storeToRefs(reader)
 const pdfActive = computed(() => pdf.record !== null)
 const pdfZoomPercent = computed(() => Math.round((Number(pdf.zoom) || 1) * 100))
+const fileInput = ref<HTMLInputElement | null>(null)
 let controlsMounted = false
+
+watch(filePickerRequest, () => fileInput.value?.click(), { flush: 'sync' })
 
 function changePdfZoom(event: MouseEvent, delta: number) {
   if (!controlsMounted || !pdfActive.value) return
@@ -64,5 +67,5 @@ onBeforeUnmount(() => {
     <button id="pdf-zoom-out" type="button" aria-label="缩小" aria-controls="pdf-viewport" @click.capture="changePdfZoom($event, -0.1)">−</button><span id="pdf-zoom-label" role="status" aria-live="polite" aria-atomic="true" aria-label="PDF 缩放比例">{{ pdfZoomPercent }}%</span><button id="pdf-zoom-in" type="button" aria-label="放大" aria-controls="pdf-viewport" @click.capture="changePdfZoom($event, 0.1)">＋</button><button id="pdf-fit-width" type="button" aria-controls="pdf-viewport" @click.capture="fitPdfWidth">适合宽度</button>
   </div>
   <div id="scrim" class="scrim" :class="{ show: activePanel !== null }" @click="dismissReaderPanel(reader)" /><div id="toast" class="toast" role="status" />
-  <input id="file-input" type="file" accept=".pdf,.epub,.mobi,.azw3,application/pdf,application/epub+zip,application/x-mobipocket-ebook" hidden @click="clearSelectedFile" @change="openSelectedFile">
+  <input ref="fileInput" id="file-input" type="file" accept=".pdf,.epub,.mobi,.azw3,application/pdf,application/epub+zip,application/x-mobipocket-ebook" hidden @click="clearSelectedFile" @change="openSelectedFile">
 </template>

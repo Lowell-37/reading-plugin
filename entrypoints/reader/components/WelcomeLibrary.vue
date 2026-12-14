@@ -47,7 +47,7 @@ function progress(record: BookRecord) {
 }
 
 function openFilePicker() {
-  document.getElementById('file-input')?.click()
+  reader.requestFilePicker()
 }
 
 async function handleDrop(event: DragEvent) {

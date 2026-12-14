@@ -153,7 +153,7 @@ async function recoverSessionError(event: MouseEvent, retry: boolean) {
   if (pdfErrorActive.value) await pdf.close()
   else await ebook.close()
   await library.load()
-  if (retry) document.getElementById('file-input')?.click()
+  if (retry) reader.requestFilePicker()
 }
 </script>
 

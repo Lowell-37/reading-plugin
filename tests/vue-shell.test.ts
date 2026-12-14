@@ -62,6 +62,7 @@ describe('Vue reader shell', () => {
       progress: 0,
       isReading: false,
       activePanel: null,
+      filePickerRequest: 0,
     })
     expect('books' in store.$state).toBe(false)
     expect('annotations' in store.$state).toBe(false)
@@ -81,6 +82,7 @@ describe('Vue reader shell', () => {
       progress: 0.375,
       isReading: true,
       activePanel: 'toc',
+      filePickerRequest: 0,
     })
   })
 
@@ -102,6 +104,7 @@ describe('Vue reader shell', () => {
       progress: 0.5,
       isReading: true,
       activePanel: 'toc',
+      filePickerRequest: 0,
     })
   })
 
@@ -124,6 +127,7 @@ describe('Vue reader shell', () => {
       progress: 0.32,
       isReading: true,
       activePanel: 'toc',
+      filePickerRequest: 0,
     })
   })
 
@@ -748,6 +752,11 @@ describe('Vue reader shell', () => {
   })
 
   test('uses Vue recovery controls to clear an ebook error before returning or retrying', async () => {
+    const nativeGetElementById = document.getElementById.bind(document)
+    vi.spyOn(document, 'getElementById').mockImplementation(id => {
+      if (id === 'file-input') throw new Error('Global book input lookup')
+      return nativeGetElementById(id)
+    })
     const pinia = createPinia()
     const reader = useReaderStore(pinia)
     const ebook = useEbookSessionStore(pinia)
@@ -1220,6 +1229,11 @@ describe('Vue reader shell', () => {
   })
 
   test('opens the file picker once and prevents default for keyboard file-open controls', async () => {
+    const nativeGetElementById = document.getElementById.bind(document)
+    vi.spyOn(document, 'getElementById').mockImplementation(id => {
+      if (id === 'file-input') throw new Error('Global book input lookup')
+      return nativeGetElementById(id)
+    })
     const pinia = createPinia()
     const wrapper = mount(App, { attachTo: document.body, global: { plugins: [pinia] } })
     const input = wrapper.find<HTMLInputElement>('#file-input')
@@ -1231,9 +1245,10 @@ describe('Vue reader shell', () => {
         const clicksBefore = click.mock.calls.length
 
         wrapper.find(selector).element.dispatchEvent(event)
-        await wrapper.vm.$nextTick()
 
         expect(event.defaultPrevented).toBe(true)
+        expect(click).toHaveBeenCalledTimes(clicksBefore + 1)
+        await wrapper.vm.$nextTick()
         expect(click).toHaveBeenCalledTimes(clicksBefore + 1)
       }
     }

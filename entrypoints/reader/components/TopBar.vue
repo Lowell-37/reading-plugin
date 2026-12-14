@@ -20,7 +20,7 @@ const homeLabel = computed(() => ebook.record || pdf.record ? '返回书架' : '
 const headerIsCollapsed = computed(() => headerCollapsed.value && Boolean(ebook.record || pdf.record))
 
 function openFilePicker() {
-  document.getElementById('file-input')?.click()
+  reader.requestFilePicker()
 }
 
 async function togglePanel(panel: Exclude<ReaderPanel, null>) {

@@ -17,6 +17,7 @@ export const useReaderStore = defineStore('reader', {
     progress: 0,
     isReading: false,
     activePanel: null as 'toc' | 'settings' | 'tools' | null,
+    filePickerRequest: 0,
   }),
   actions: {
     applyReaderState(state: Partial<ReaderRuntimeState>) {
@@ -49,6 +50,9 @@ export const useReaderStore = defineStore('reader', {
     },
     closePanel() {
       this.activePanel = null
+    },
+    requestFilePicker() {
+      this.filePickerRequest += 1
     },
   },
 })

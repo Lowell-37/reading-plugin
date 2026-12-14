@@ -126,6 +126,29 @@ describe('Vue PDF annotation tools', () => {
     await vi.waitFor(() => expect(importFile).toHaveBeenCalledTimes(1))
     expect(legacyImport).not.toHaveBeenCalled()
   })
+
+  test('opens the owned annotation input without a global ID lookup', async () => {
+    const nativeGetElementById = document.getElementById.bind(document)
+    vi.spyOn(document, 'getElementById').mockImplementation(id => {
+      if (id === 'annotation-import-input') throw new Error('Global annotation input lookup')
+      return nativeGetElementById(id)
+    })
+    const pdf = usePdfSessionStore()
+    const annotations = usePdfAnnotationStore()
+    const book = record()
+    pdf.record = { id: book.id, name: book.name, format: 'pdf' }
+    pdf.status = 'ready'
+    annotations.synchronizeSession({ record: book, generation: 1, zoom: 1, root: document.body })
+    const wrapper = mount(ToolsPanel, { attachTo: document.body })
+    const input = wrapper.find<HTMLInputElement>('#annotation-import-input').element
+    Object.defineProperty(input, 'value', { configurable: true, writable: true, value: 'C:\\fakepath\\annotations.json' })
+    const click = vi.spyOn(input, 'click')
+
+    await wrapper.find('#import-annotations-json').trigger('click')
+
+    expect(input.value).toBe('')
+    expect(click).toHaveBeenCalledTimes(1)
+  })
 })
 
 function record(): BookRecord {

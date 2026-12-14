@@ -28,6 +28,7 @@ const pdfAnnotationRefs = storeToRefs(pdfAnnotations)
 const ebookAnnotationRefs = storeToRefs(ebookAnnotations)
 const searchQuery = ref('')
 const annotationMessage = ref('')
+const annotationImportInput = ref<HTMLInputElement | null>(null)
 const pdfSessionActive = computed(() => pdfRecord.value !== null)
 const ebookSessionActive = computed(() => ebookRecord.value !== null)
 const pdfAnnotationsActive = computed(() => pdfSessionActive.value && pdfStatus.value === 'ready')
@@ -154,7 +155,7 @@ function deleteSelectedAnnotations(event: Event) {
 
 function openAnnotationImport(event: Event) {
   if (!captureAnnotationControl(event)) return
-  const input = document.getElementById('annotation-import-input') as HTMLInputElement | null
+  const input = annotationImportInput.value
   if (input) { input.value = ''; input.click() }
 }
 
@@ -324,7 +325,7 @@ onUnmounted(() => {
     </div>
     <div class="annotation-export-actions">
       <button id="import-annotations-json" class="text-button" type="button" @click.capture="openAnnotationImport">导入 JSON</button>
-      <input id="annotation-import-input" type="file" accept=".json,application/json" hidden @change.capture="importAnnotationFile">
+      <input ref="annotationImportInput" id="annotation-import-input" type="file" accept=".json,application/json" hidden @change.capture="importAnnotationFile">
       <button id="export-annotations-markdown" class="text-button" type="button" @click.capture="exportAnnotations($event, 'md')">导出 Markdown</button>
       <button id="export-annotations-json" class="text-button" type="button" @click.capture="exportAnnotations($event, 'json')">导出 JSON</button>
     </div>
