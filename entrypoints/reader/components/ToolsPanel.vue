@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useReaderStore } from '../stores/reader'
 import { closePanelAndFocusReader, dismissReaderPanel } from '../panel-focus'
 import { usePdfSessionStore } from '../stores/pdf-session'
@@ -258,14 +258,6 @@ watch(
   },
   { immediate: true },
 )
-
-onMounted(() => {
-  pdfSearch.attachRoot(document.getElementById('pdf-pages'))
-})
-
-onUnmounted(() => {
-  pdfSearch.attachRoot(null)
-})
 </script>
 
 <template>

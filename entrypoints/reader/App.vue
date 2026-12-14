@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useMigrationStore } from './stores/migration'
+import type { PdfSessionHost } from './pdf-session-dependencies'
 import MigrationErrorView from './components/MigrationErrorView.vue'
 import OverlayControls from './components/OverlayControls.vue'
 import ReaderWorkspace from './components/ReaderWorkspace.vue'
@@ -9,6 +11,13 @@ import TopBar from './components/TopBar.vue'
 import WelcomeLibrary from './components/WelcomeLibrary.vue'
 
 const migration = useMigrationStore()
+const workspace = ref<InstanceType<typeof ReaderWorkspace> | null>(null)
+
+function getPdfHost(): PdfSessionHost | null {
+  return workspace.value?.getPdfHost() ?? null
+}
+
+defineExpose({ getPdfHost })
 </script>
 
 <template>
@@ -16,7 +25,7 @@ const migration = useMigrationStore()
   <template v-else>
     <TopBar />
     <WelcomeLibrary />
-    <ReaderWorkspace />
+    <ReaderWorkspace ref="workspace" />
     <SettingsPanel />
     <ToolsPanel />
     <OverlayControls />

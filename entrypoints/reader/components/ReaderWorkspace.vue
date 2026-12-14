@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import TocSidebar from './TocSidebar.vue'
+import type { PdfSessionHost } from '../pdf-session-dependencies'
 import { useEbookSessionStore } from '../stores/ebook-session'
 import { useLibraryStore } from '../stores/library'
+import { usePdfSearchStore } from '../stores/pdf-search'
 import { usePdfSessionStore } from '../stores/pdf-session'
 import { useReaderStore } from '../stores/reader'
 import { useSettingsStore } from '../stores/settings'
@@ -12,7 +14,10 @@ const reader = useReaderStore()
 const settings = useSettingsStore()
 const ebook = useEbookSessionStore()
 const pdf = usePdfSessionStore()
+const pdfSearch = usePdfSearchStore()
 const library = useLibraryStore()
+const pdfViewport = ref<HTMLElement | null>(null)
+const pdfPages = ref<HTMLElement | null>(null)
 const { isReading, chapter, progress } = storeToRefs(reader)
 const { record, status, error } = storeToRefs(ebook)
 const {
@@ -22,7 +27,6 @@ const {
   page: pdfPage,
   pageCount: pdfPageCount,
   progress: pdfProgress,
-  zoom: pdfZoom,
 } = storeToRefs(pdf)
 const ebookSessionActive = computed(() => record.value !== null)
 const pdfSessionActive = computed(() => pdfRecord.value !== null)
@@ -67,11 +71,21 @@ watch(workspaceVisible, visible => {
 
 watch(pdfSessionActive, active => document.body.classList.toggle('pdf-mode', active), { immediate: true })
 
+function getPdfHost(): PdfSessionHost | null {
+  const viewport = pdfViewport.value
+  const pages = pdfPages.value
+  return viewport && pages ? { viewport, pages } : null
+}
+
+defineExpose({ getPdfHost })
+
 onMounted(() => {
+  pdfSearch.attachRoot(pdfPages.value)
   window.addEventListener('keydown', handleReaderKeyboard)
 })
 
 onBeforeUnmount(() => {
+  pdfSearch.attachRoot(null)
   document.body.classList.remove('is-reading', 'pdf-mode', 'header-collapsed')
   window.removeEventListener('keydown', handleReaderKeyboard)
 })
@@ -169,7 +183,7 @@ async function recoverSessionError(event: MouseEvent, retry: boolean) {
         </div>
       </div>
       <div id="ebook-host" class="ebook-host" :hidden="!ebookSessionActive" />
-      <div id="pdf-viewport" class="pdf-viewport" :hidden="!pdfSessionActive"><div id="pdf-pages" class="pdf-pages" /></div>
+      <div ref="pdfViewport" id="pdf-viewport" class="pdf-viewport" :hidden="!pdfSessionActive"><div ref="pdfPages" id="pdf-pages" class="pdf-pages" /></div>
       <button id="prev-button" class="page-zone page-zone-left" aria-label="上一页" :aria-controls="activeViewportId" aria-keyshortcuts="ArrowLeft PageUp" @click="navigate($event, -1)"><span>‹</span></button>
       <button id="next-button" class="page-zone page-zone-right" aria-label="下一页" :aria-controls="activeViewportId" aria-keyshortcuts="ArrowRight PageDown" @click="navigate($event, 1)"><span>›</span></button>
     </div>

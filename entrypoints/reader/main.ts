@@ -24,7 +24,7 @@ interface ExtensionRuntime {
 
 async function startReader() {
   const pinia = createPinia()
-  createApp(App).use(pinia).mount('#app')
+  const readerApp = createApp(App).use(pinia).mount('#app') as InstanceType<typeof App>
   await nextTick()
   const migration = useMigrationStore(pinia)
   const preflight = await runMigrationPreflight()
@@ -45,9 +45,8 @@ async function startReader() {
   const ebookAnnotations = useEbookAnnotationStore(pinia)
   const ebookHost = document.getElementById('ebook-host')
   if (!ebookHost) throw new Error('Ebook session host is unavailable')
-  const pdfViewport = document.getElementById('pdf-viewport')
-  const pdfPages = document.getElementById('pdf-pages')
-  if (!pdfViewport || !pdfPages) throw new Error('PDF session host is unavailable')
+  const pdfHost = readerApp.getPdfHost()
+  if (!pdfHost) throw new Error('PDF session host is unavailable')
   let ebookGeneration = 0
   ebookSession.attachPort(callbacks => createFoliateEbookSession(createFoliateEbookSessionDependencies({
     ...callbacks,
@@ -64,8 +63,8 @@ async function startReader() {
     baseUrl: runtime?.getURL
       ? runtime.getURL('node_modules/pdfjs-dist/')
       : new URL('../../node_modules/pdfjs-dist/', import.meta.url).href,
-    host: { viewport: pdfViewport, pages: pdfPages },
-    createObserver: callback => new IntersectionObserver(callback, { root: pdfViewport, rootMargin: '900px 0px' }),
+    host: pdfHost,
+    createObserver: callback => new IntersectionObserver(callback, { root: pdfHost.viewport, rootMargin: '900px 0px' }),
     requestFrame: callback => requestAnimationFrame(callback),
     cancelFrame: handle => cancelAnimationFrame(handle),
     pixelRatio: () => window.devicePixelRatio,
@@ -87,7 +86,7 @@ async function startReader() {
     [() => pdfSession.record, () => pdfSession.generation, () => pdfSession.zoom, () => pdfSession.status],
     ([sessionRecord, generation, zoom, status]) => {
       const record = status === 'ready' ? library.books.find(book => book.id === sessionRecord?.id) ?? null : null
-      pdfAnnotations.synchronizeSession({ record, generation, zoom, root: document.getElementById('pdf-pages') })
+      pdfAnnotations.synchronizeSession({ record, generation, zoom, root: pdfHost.pages })
     },
     { immediate: true, flush: 'sync' },
   )

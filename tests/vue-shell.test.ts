@@ -428,6 +428,43 @@ describe('Vue reader shell', () => {
     wrapper.unmount()
   })
 
+  test('clears PDF search marks only inside the mounted workspace', async () => {
+    const unrelatedPages = document.createElement('div')
+    unrelatedPages.id = 'pdf-pages'
+    unrelatedPages.innerHTML = '<div class="textLayer"><span class="pdf-search-match">Unrelated</span></div>'
+    document.body.append(unrelatedPages)
+    const pinia = createPinia()
+    const pdf = usePdfSessionStore(pinia)
+    const search = usePdfSearchStore(pinia)
+    pdf.record = { id: 'search-pdf', name: 'search.pdf', format: 'pdf' }
+    pdf.status = 'ready'
+    pdf.pageCount = 1
+    const wrapper = mount(App, { attachTo: document.body, global: { plugins: [pinia] } })
+    let mounted = true
+    try {
+      const layer = document.createElement('div')
+      layer.className = 'textLayer'
+      layer.innerHTML = '<span>A needle sentence.</span>'
+      wrapper.get('#pdf-pages').element.append(layer)
+      vi.spyOn(pdf, 'readRenderedTextLayer').mockReturnValue(layer)
+
+      await search.run('needle')
+      expect(layer.querySelector('.pdf-search-match')).not.toBeNull()
+      search.clear()
+      expect(layer.querySelector('.pdf-search-match')).toBeNull()
+      expect(unrelatedPages.querySelector('.pdf-search-match')).not.toBeNull()
+
+      await search.run('needle')
+      wrapper.unmount()
+      mounted = false
+      expect(layer.querySelector('.pdf-search-match')).toBeNull()
+      expect(unrelatedPages.querySelector('.pdf-search-match')).not.toBeNull()
+    } finally {
+      if (mounted) wrapper.unmount()
+      unrelatedPages.remove()
+    }
+  })
+
   test('Vue handles ebook search and navigates to the selected result', async () => {
     const pinia = createPinia()
     const ebook = useEbookSessionStore(pinia)
@@ -1514,9 +1551,12 @@ describe('Vue reader shell', () => {
     wrapper.unmount()
   })
 
-  test('shows a persistent migration recovery view with safe actions', () => {
+  test('shows a persistent migration recovery view with safe actions', async () => {
     const pinia = createPinia()
     const store = useMigrationStore(pinia)
+    const wrapper = mount(App, { attachTo: document.body, global: { plugins: [pinia] } })
+    expect(wrapper.vm.getPdfHost()?.viewport).toBe(wrapper.get('#pdf-viewport').element)
+    expect(wrapper.vm.getPdfHost()?.pages).toBe(wrapper.get('#pdf-pages').element)
     store.fail({
       code: 'missing-store',
       message: '数据库缺少 meta 对象仓库',
@@ -1532,7 +1572,8 @@ describe('Vue reader shell', () => {
       },
     })
 
-    const wrapper = mount(App, { attachTo: document.body, global: { plugins: [pinia] } })
+    await nextTick()
+    expect(wrapper.vm.getPdfHost()).toBeNull()
     expect(wrapper.find('#migration-error-view').isVisible()).toBe(true)
     expect(wrapper.find('#migration-export-diagnostic').exists()).toBe(true)
     expect(wrapper.find('#migration-restore-backup').exists()).toBe(true)
