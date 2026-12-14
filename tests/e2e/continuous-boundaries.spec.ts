@@ -1,24 +1,38 @@
-import { test, expect, chromium, type BrowserContext, type Page } from '@playwright/test'
-import { existsSync } from 'node:fs'
+import { test, expect, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
+import { launchExtension } from './helpers/extension-launch'
 
-const extensionPath = resolve('.')
-const edgePath = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 const bookPath = resolve('tests/fixtures/books/boundaries.epub')
 
-test('continuous mode crosses short, blank, image and long chapter boundaries smoothly', async () => {
-  const { context, page } = await launchRootExtension()
+for (const edition of [
+  { name: 'root', path: resolve('.') },
+  { name: '@wxt WXT', path: resolve('.output/chrome-mv3') },
+]) {
+  test(`${edition.name}: continuous mode crosses short, blank, image and long chapter boundaries smoothly`, async () => {
+    await assertContinuousBoundaries(edition.path)
+  })
+}
+
+async function assertContinuousBoundaries(extensionPath: string) {
+  const { context, page, pageErrors } = await launchExtension(extensionPath)
   try {
     await page.locator('#file-input').setInputFiles(bookPath)
+    await expect(page.locator('#toc button')).toHaveCount(14)
     await expect(page.locator('#loading-view')).toBeHidden({ timeout: 30_000 })
-    await page.locator('[data-flow="scrolled"]').evaluate((button: HTMLElement) => button.click())
+    await page.locator('#settings-button').click()
+    await page.locator('[data-flow="scrolled"]').click()
+    await page.locator('#close-settings').click()
     await expect(page.locator('.continuous-ebook')).toBeVisible()
     await expect(page.locator('.continuous-section')).toHaveCount(14)
     await expect.poll(() => loadedFrameCount(page)).toBeGreaterThan(1)
 
-    const initialMarkers = await visibleChapterText(page)
-    expect(initialMarkers).toContain('SHORT-CHAPTER-START')
-    expect(initialMarkers).toContain('IMAGE-CHAPTER')
+    const chapters = page.locator('.continuous-section')
+    await expect(chapters.nth(0).frameLocator('iframe').getByText('SHORT-CHAPTER-START', { exact: true })).toBeInViewport()
+    const imageChapter = chapters.nth(2).frameLocator('iframe')
+    await expect(imageChapter.getByText('IMAGE-CHAPTER', { exact: true })).toBeInViewport()
+    await expect.poll(() => imageChapter.getByAltText('Boundary illustration').evaluate(
+      (image: HTMLImageElement) => image.naturalWidth,
+    )).toBeGreaterThan(0)
 
     const imageHeight = await sectionHeight(page, 2)
     expect(imageHeight).toBeGreaterThan(400)
@@ -29,13 +43,16 @@ test('continuous mode crosses short, blank, image and long chapter boundaries sm
     await expect.poll(() => scrollTop(page)).toBeGreaterThan(blankBottom - 20)
 
     await scrollToSection(page, 3, 120)
+    await expect.poll(async () => {
+      const { height, viewportHeight } = await sectionMetrics(page, 3)
+      return height / viewportHeight
+    }).toBeGreaterThan(3)
     const longMetrics = await sectionMetrics(page, 3)
-    expect(longMetrics.height).toBeGreaterThan(longMetrics.viewportHeight * 3)
     const before = await scrollTop(page)
     await page.mouse.wheel(0, 620)
     await expect.poll(() => scrollTop(page)).toBeGreaterThan(before + 300)
-    const after = await scrollTop(page)
-    expect(after).toBeLessThan(longMetrics.bottom)
+    const viewportCenter = await scrollTop(page) + longMetrics.viewportHeight / 2
+    expect(viewportCenter).toBeLessThan(longMetrics.bottom)
 
     await page.locator('.continuous-ebook').evaluate((element: HTMLElement) => {
       element.scrollTop = element.scrollHeight
@@ -51,10 +68,11 @@ test('continuous mode crosses short, blank, image and long chapter boundaries sm
     const reloadedFirst = await sectionState(page, 0)
     expect(reloadedFirst.hasFrame).toBe(true)
     expect(Math.abs(reloadedFirst.height - preservedFirstHeight)).toBeLessThan(30)
+    expect(pageErrors.map(error => error.message)).toEqual([])
   } finally {
     await context.close()
   }
-})
+}
 
 async function visibleChapterText(page: Page) {
   return page.locator('.continuous-ebook').evaluate((container: HTMLElement) => {
@@ -112,22 +130,4 @@ async function sectionState(page: Page, index: number) {
     hasFrame: Boolean(element.querySelector('iframe')),
     height: element.offsetHeight,
   }))
-}
-
-async function launchRootExtension(): Promise<{ context: BrowserContext, page: Page }> {
-  const context = await chromium.launchPersistentContext('', {
-    executablePath: existsSync(edgePath) ? edgePath : undefined,
-    channel: existsSync(edgePath) ? undefined : 'chromium',
-    headless: true,
-    args: [
-      `--disable-extensions-except=${extensionPath}`,
-      `--load-extension=${extensionPath}`,
-    ],
-  })
-  let [worker] = context.serviceWorkers()
-  worker ||= await context.waitForEvent('serviceworker')
-  const page = await context.newPage()
-  await page.goto(`chrome-extension://${new URL(worker.url()).host}/reader.html`)
-  await expect(page.locator('#welcome-view')).toBeVisible()
-  return { context, page }
 }
